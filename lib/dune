@@ -1,0 +1,3 @@
+(library
+ (name lib)
+ (preprocess (pps ppx_deriving.show ppx_let)))
