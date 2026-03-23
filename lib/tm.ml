@@ -2,57 +2,24 @@ type dir =
   | Left
   | Right
 
-module Tape : sig
-  type t
+module Make
+    (Q : sig
+       type t
 
-  val makeTape : string -> t
-  val write : t -> int -> char -> unit
-  val read : t -> int -> char
-  val to_string : ?showBlanks:bool -> t -> string
-end = struct
-  type t = char Array.t ref
-
-  let makeTape s = ref @@ Array.init (String.length s) (fun i -> s.[i])
-
-  let write tape pos c =
-    if pos < Array.length !tape
-    then !tape.(pos) <- c
-    else (
-      let newTape =
-        Array.init (pos + 1) (fun i ->
-          if i < Array.length !tape then !tape.(i) else if i == pos then c else '_')
-      in
-      tape := newTape)
-  ;;
-
-  let read tape pos = if pos < Array.length !tape then !tape.(pos) else '_'
-
-  let to_string ?(showBlanks = false) tape =
-    let lastBlank = ref @@ (Array.length tape.contents - 1) in
-    if not showBlanks
-    then
-      while !lastBlank >= 0 && tape.contents.(!lastBlank) == '_' do
-        lastBlank := !lastBlank - 1
-      done;
-    String.init (max (!lastBlank + 1) 0) (fun i -> !tape.(i))
-  ;;
-end
-
-module Make (Q : sig
-    type t
-
-    val show : t -> string
-  end) =
+       val show : t -> string
+     end)
+    (Gamma : Tape.Gamma) =
 struct
   module StringSet = Set.Make (String)
+  module Tape = Tape.Make (Gamma)
 
   type q = Q.t
-  type action = q * char * dir
+  type action = q * Gamma.t * dir
 
   type t =
     { q0 : q
     ; stopStates : q list
-    ; delta : q -> char -> action
+    ; delta : q -> Gamma.t -> action
     }
 
   type config =
