@@ -74,12 +74,13 @@ struct
     let q', c, dir = tm.delta config.q (Tape.read config.tape config.head) in
     Tape.write config.tape config.head c;
     config.head
-    <- (config.head
-        +
-        match dir with
-        | Left -> -1
-        | Right -> 1);
-    if config.head < 0 then raise (failwith "Error. TM Moved head off tape");
+    <- max
+         (config.head
+          +
+          match dir with
+          | Left -> -1
+          | Right -> 1)
+         0;
     config.q <- q';
     not @@ List.mem q' tm.stopStates
   ;;
