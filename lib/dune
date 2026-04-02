@@ -1,4 +1,5 @@
 (library
  (name lib)
+ (libraries base core)
  (preprocess
-  (pps ppx_deriving.show ppx_let)))
+  (pps ppx_deriving.std ppx_jane ppx_let)))

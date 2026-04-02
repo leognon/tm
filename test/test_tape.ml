@@ -1,3 +1,4 @@
+open! Core
 open Helpers
 open Lib.Constructions
 
@@ -31,13 +32,7 @@ let%expect_test _ =
   printTape tape;
   Tape.write tape 2 'b';
   printTape tape;
-  Tape.read tape 0 |> print_char;
-  Tape.read tape 1 |> print_char;
-  Tape.read tape 2 |> print_char;
-  Tape.read tape 3 |> print_char;
-  Tape.read tape 4 |> print_char;
-  Tape.read tape 5 |> print_char;
-  print_newline ();
+  String.init 6 ~f:(fun i -> Tape.read tape i) |> print_endline;
   Tape.write tape 15 'c';
   printTape tape;
   Tape.write tape 30 'c';

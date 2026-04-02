@@ -1,114 +1,104 @@
-open Lib.Tape
-open Lib.Tm
-open Lib.Constructions
+open! Core
+open Lib
 open Helpers
 
-module WipeEveryOther = struct
-  (* This TM changes every other character to a 0 *)
-  module StringTM =
-    Make
-      (struct
-        type t = string
+(* This TM changes every other character to a 0 *)
+module WriteZeros = struct
+  module Q = struct
+    type t = string [@@deriving show, equal]
 
-        let show = Fun.id
-      end)
-      (Chars)
+    let all = [ "0"; "skip"; "stop" ]
+  end
 
-  let writeZeros : StringTM.t =
-    { q0 = "0"
-    ; stopStates = [ "stop" ]
-    ; delta =
-        (fun q c ->
-          if c == Chars.blank
-          then "stop", c, Right
-          else (
-            match q with
-            | "0" -> "skip", '0', Right
-            | "skip" -> "0", c, Right
-            | _ -> raise (Invalid_argument ("Unknown state " ^ q))))
-    }
-  ;;
+  module Gamma = Constructions.Chars
 
-  let printTape = printTape StringTM.Tape.to_string
+  let q0 = "0"
+  let stopStates = [ "stop" ]
 
-  let%expect_test _ =
-    let output = StringTM.run writeZeros "abcdef" in
-    printTape output;
-    [%expect {| T: 0b0d0f |}]
+  let delta =
+    fun q c ->
+    if Char.equal c Constructions.Chars.blank
+    then "stop", c, Tm.Right
+    else (
+      match q with
+      | "0" -> "skip", '0', Right
+      | "skip" -> "0", c, Right
+      | _ -> raise (Invalid_argument ("Unknown state " ^ q)))
   ;;
 end
 
-module IncTM = struct
-  (* Represents numbers as starting with $ and with MSB to the right *)
-  type state =
-    | Loop
-    | Reset
-    | Stop
-  [@@deriving show]
+module RunWriteZeros = Lib.Tm.Construct (WriteZeros)
 
-  let incrementDelta q c =
+let%expect_test _ =
+  let open RunWriteZeros in
+  let output = run (Tape.makeTape "abcdef") in
+  printTape Tape.to_string output;
+  [%expect {| T: 0b0d0f |}]
+;;
+
+module Inc = struct
+  (* Represents numbers as starting with $ and with MSB to the right *)
+  module Q = struct
+    type t =
+      | Loop
+      | Reset
+      | Stop
+    [@@deriving show, equal, enumerate]
+  end
+
+  module Gamma = Constructions.Binary
+
+  let q0 = Q.Loop
+  let stopStates = [ Q.Stop ]
+
+  let delta q c =
+    let open Constructions.Binary in
     match q, c with
-    | Loop, Binary.Dollar -> Loop, Binary.Dollar, Right
-    | Loop, Binary.One -> Loop, Binary.Zero, Right
-    | Loop, Binary.Zero -> Reset, Binary.One, Left
-    | Loop, Binary.Blank -> Reset, Binary.One, Left
-    | Reset, Binary.Dollar -> Stop, Binary.Dollar, Left
+    | Q.Loop, Dollar -> Q.Loop, Dollar, Tm.Right
+    | Loop, One -> Loop, Zero, Right
+    | Loop, Zero -> Reset, One, Left
+    | Loop, Blank -> Reset, One, Left
+    | Reset, Dollar -> Stop, Dollar, Left
     | Reset, _ -> Reset, c, Left
     | Loop, _ -> raise (failwith "Unexpected loop char")
     | Stop, _ -> raise (failwith "In stop state")
   ;;
-
-  module TM =
-    Make
-      (struct
-        type t = state
-
-        let show = show_state
-      end)
-      (Binary)
-
-  let increment : TM.t = { q0 = Loop; stopStates = [ Stop ]; delta = incrementDelta }
-  let printTape = printTape TM.Tape.to_string
-
-  (*
-  let module Tape = Lib.Tape.Make (Binary) in
-  let printTape ?(showBlanks = false) = printTape (Tape.to_string ~showBlanks) in
-  *)
-  let%expect_test _ =
-    let output = TM.run increment "$101" in
-    printTape output;
-    [%expect {| T: $011 |}]
-  ;;
-
-  let%expect_test _ =
-    let output = TM.run increment "$111" in
-    printTape output;
-    [%expect {| T: $0001 |}]
-  ;;
-
-  let%expect_test _ =
-    let output = TM.run increment "$011" in
-    printTape output;
-    [%expect {| T: $111 |}]
-  ;;
-
-  let%expect_test _ =
-    let output = TM.run increment "$" in
-    printTape output;
-    [%expect {| T: $1 |}]
-  ;;
-
-  let%expect_test _ =
-    let output = TM.run increment "$11110" in
-    printTape output;
-    [%expect {| T: $00001 |}]
-  ;;
 end
 
+module RunInc = Lib.Tm.Construct (Inc)
+
+let test x =
+  let open RunInc in
+  let output = run (Tape.makeTape x) in
+  printTape Tape.to_string output
+;;
+
+let%expect_test _ =
+  test "$101";
+  [%expect {| T: $011 |}]
+;;
+
+let%expect_test _ =
+  test "$111";
+  [%expect {| T: $0001 |}]
+;;
+
+let%expect_test _ =
+  test "$011";
+  [%expect {| T: $111 |}]
+;;
+
+let%expect_test _ =
+  test "$";
+  [%expect {| T: $1 |}]
+;;
+
+let%expect_test _ =
+  test "$11110";
+  [%expect {| T: $00001 |}]
+;;
+
 (*
-
-
-
 -- C level IR --
 func fibb(n) {
   int a = 0
@@ -203,41 +193,20 @@ add(a, b) { Does a += b
 }
 
 
-
--- TM Desc --
-...
-
-
-
-
-
-
-
-# Idea: Simulate n tape TM by interleaving tapes
-# To move right within a tape, move right n times
-# Idea: Represent integers with MSB to the right (since tape extends infinitely to the right)
-
 inc(a) {
   tape a
 
   label loop:
   match head {
-    $ -> right; jmp loop
-    0|'_' -> write 1; jmp reset_head
-    1 -> right; jmp loop
+    $|1 -> right; jmp loop
+    0|'_' -> write 1; jmp reset
   }
 
-  label reset_head:
+  label reset:
   match head {
     $ -> return
-    * -> left; jmp done_inc
+    * -> left; jmp reset
   }
 }
-
-
-
-Goal:
-- Easily able to write small programs that compile to a TM (7-tuple)
-- Play simple game on it? Tetris on a TM?
 
 *)

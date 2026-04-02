@@ -1,4 +1,4 @@
 (executable
  (public_name tm)
  (name main)
- (libraries lib))
+ (libraries base core lib))

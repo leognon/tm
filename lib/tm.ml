@@ -1,26 +1,43 @@
+open! Core
+
 type dir =
   | Left
   | Right
+[@@deriving show { with_path = false }]
 
-module Make
-    (Q : sig
-       type t
+(** Finite set of states *)
+module type States = sig
+  type t [@@deriving show, equal]
 
-       val show : t -> string
-     end)
-    (Gamma : Tape.Gamma) =
-struct
-  module StringSet = Set.Make (String)
+  val all : t list
+end
+
+(* Description of a TM *)
+module type Tm = sig
+  module Q : States
+
+  (* TODO: Also make distinction between Sigma (input alphabet) and Gamma (tape alphabet) *)
+  module Gamma : Tape.Gamma
+
+  val q0 : Q.t
+  val stopStates : Q.t list
+
+  (* TODO: Make typesafe way to check that delta is valid, i.e. never outputs a Q.t that is not in Q.all
+   or outputs a blank *)
+  val delta : Q.t -> Gamma.t -> Q.t * Gamma.t * dir
+end
+
+(** Construct a TM that can be run on some initial tape *)
+module Construct (Tm : Tm) : sig
+  module Tape : Tape.Tape with type gamma := Tm.Gamma.t
+
+  val run : ?debug:bool -> Tape.t -> Tape.t
+end = struct
+  module Q = Tm.Q
+  module Gamma = Tm.Gamma
   module Tape = Tape.Make (Gamma)
 
   type q = Q.t
-  type action = q * Gamma.t * dir
-
-  type t =
-    { q0 : q
-    ; stopStates : q list
-    ; delta : q -> Gamma.t -> action
-    }
 
   type config =
     { mutable q : q
@@ -28,7 +45,7 @@ struct
     ; tape : Tape.t
     }
 
-  let initConfig q0 inp = { q = q0; head = 0; tape = Tape.makeTape inp }
+  let initConfig inp = { q = Tm.q0; head = 0; tape = inp }
 
   let printConfig c =
     print_endline @@ Tape.to_string c.tape;
@@ -37,8 +54,8 @@ struct
   ;;
 
   (** Advances a config one step. Returns true if machine should keep running, false to stop *)
-  let stepConfig tm config =
-    let q', c, dir = tm.delta config.q (Tape.read config.tape config.head) in
+  let stepConfig config =
+    let q', c, dir = Tm.delta config.q (Tape.read config.tape config.head) in
     Tape.write config.tape config.head c;
     config.head
     <- max
@@ -49,13 +66,13 @@ struct
           | Right -> 1)
          0;
     config.q <- q';
-    not @@ List.mem q' tm.stopStates
+    not @@ List.mem Tm.stopStates q' ~equal:Q.equal
   ;;
 
-  let run ?(debug = false) tm inp =
-    let cfg = initConfig tm.q0 inp in
+  let run ?(debug = false) inp =
+    let cfg = initConfig inp in
     if debug then printConfig cfg;
-    while stepConfig tm cfg do
+    while stepConfig cfg do
       if debug then printConfig cfg
     done;
     cfg.tape

@@ -1,6 +1,6 @@
 (library
  (name test_tm)
- (libraries lib)
+ (libraries core base lib)
  (inline_tests)
  (preprocess
-  (pps ppx_deriving.show ppx_expect)))
+  (pps ppx_deriving.std ppx_jane ppx_expect)))

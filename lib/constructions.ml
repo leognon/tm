@@ -1,3 +1,5 @@
+open! Core
+
 (* Standard tape alphabet with 0, 1, $, and # *)
 module Binary = struct
   type t =
@@ -6,8 +8,14 @@ module Binary = struct
     | Dollar
     | Hash
     | Blank
+  [@@deriving enumerate]
 
   let blank = Blank
+
+  let is_blank = function
+    | Blank -> true
+    | _ -> false
+  ;;
 
   let show = function
     | Zero -> '0'
@@ -30,7 +38,15 @@ end
 module Chars = struct
   type t = char
 
+  let all =
+    List.init 26 ~f:(fun i -> Char.of_int_exn (i + Char.to_int 'a'))
+    @ List.init 26 ~f:(fun i -> Char.of_int_exn (i + Char.to_int 'A'))
+    @ List.init 10 ~f:(fun i -> Char.of_int_exn (i + Char.to_int '0'))
+    @ [ '_' ]
+  ;;
+
   let blank = '_'
+  let is_blank = Char.equal blank
   let show = Fun.id
   let of_char_exn = Fun.id
 end
