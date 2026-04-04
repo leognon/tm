@@ -3,7 +3,7 @@ open! Core
 type dir =
   | Left
   | Right
-[@@deriving show { with_path = false }]
+[@@deriving show { with_path = false }, sexp_of]
 
 (** Finite set of states *)
 module type States = sig

@@ -1,6 +1,5 @@
 open! Core
 open Lib
-open Helpers
 
 let show_tm (module Tm : Tm.Tm) : string =
   let show_gamma w = Tm.Gamma.show w |> String.make 1 in
@@ -20,47 +19,7 @@ let show_tm (module Tm : Tm.Tm) : string =
   [ start; stop; delta ] |> String.concat ~sep:"\n"
 ;;
 
-module Inc = struct
-  module Gamma = Constructions.Binary
-  module Ast = Ast.Make (Gamma)
-
-  (*
-  let program = Ast.(Seq [ Write Constructions.Binary.Zero; Return ])
-
-  let _ =
-    let open Ast in
-    let program =
-      [ Label "loop"
-      ; Label "duplicate"
-      ; Match
-          [ { head = [ Binary.Dollar; Binary.One ]; node = [ Move Right; Jmp "loop" ] }
-          ; { head = [ Binary.Zero; Binary.Blank ]; node = [ Write 1; Jmp "reset" ] }
-          ]
-      ; Label "reset"
-      ; Match [ { head = [ Binary.Dollar ]; node = Return } ]
-      ; Move Left
-      ; Jmp "reset"
-      ]
-    in
-    let program =
-      [ ( [ "loop" ]
-        , Match
-            [ { head = [ Binary.Dollar; Binary.One ]
-              ; node = [ [ "loop0"; 0 ], Move Right; [ "loop0"; 1 ], Jmp "loop" ]
-              }
-            ; { head = [ Binary.Zero; Binary.Blank ]
-              ; node = [ [ "loop1"; 0 ], Write 1; [ "loop1"; 1 ], Jmp "reset" ]
-              }
-            ] )
-      ; [ "reset" ], Match [ { head = [ Binary.Dollar ]; node = [ "reset0" ], Return } ]
-      ; [ 0 ], Move Left
-      ; [ 1 ], Jmp "reset"
-      ]
-    in
-    let edges = [ [ "loop" ], [ Binary.Dollar; Binary.One ], [ "loop0"; 0 ] ] in
-    _
-  ;;
-
+(* TODO: wire [Ast.compile] and restore TM snapshot test.
   let tm = Ast.compile program
 
   let%expect_test "asdf" =
@@ -81,9 +40,9 @@ module Inc = struct
       ∂(1, _) = 1, _, Right
       |}]
   ;;
-  *)
+*)
 
-  (*
+(*
   let q0 = Q.Loop
   let stopStates = [ Q.Stop ]
 
@@ -98,8 +57,7 @@ module Inc = struct
     | Loop, _ -> raise (failwith "Unexpected loop char")
     | Stop, _ -> raise (failwith "In stop state")
   ;;
-  *)
-end
+*)
 
 (*
 module RunInc = Lib.Tm.Construct (Inc)
@@ -134,5 +92,4 @@ let%expect_test _ =
   test "$11110";
   [%expect {| T: $00001 |}]
 ;;
-
 *)

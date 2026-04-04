@@ -2,7 +2,7 @@ open! Core
 
 (* Tape alphabet *)
 module type Gamma = sig
-  type t
+  type t [@@deriving sexp_of]
 
   val all : t list
   val blank : t

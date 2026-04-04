@@ -8,7 +8,7 @@ module Binary = struct
     | Dollar
     | Hash
     | Blank
-  [@@deriving enumerate]
+  [@@deriving enumerate, sexp_of]
 
   let blank = Blank
 
@@ -36,7 +36,7 @@ module Binary = struct
 end
 
 module Chars = struct
-  type t = char
+  type t = char [@@deriving sexp_of]
 
   let all =
     List.init 26 ~f:(fun i -> Char.of_int_exn (i + Char.to_int 'a'))
